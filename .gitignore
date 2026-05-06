@@ -169,3 +169,13 @@ poetry.toml
 
 # LSP config files
 pyrightconfig.json
+
+### macOS ###
+.DS_Store
+
+### MLflow ###
+mlflow.db
+mlruns/
+
+### Data (local datasets) ###
+/data/
