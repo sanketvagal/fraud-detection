@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      retrain:
+        description: "Trigger model retraining"
+        type: boolean
+        default: false
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install numpy pandas scikit-learn xgboost torch scipy
+          pip install fastapi uvicorn pydantic httpx joblib mlflow optuna
+          pip install black ruff pytest streamlit plotly
+
+      - name: Lint
+        run: |
+          ruff check src/ tests/ --select E,W,F --ignore E501
+          black --check src/ tests/ --line-length 100
+
+      - name: Unit tests
+        run: |
+          PYTHONPATH=. pytest tests/test_preprocess.py tests/test_drift.py -v
+
+  retrain:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.event.inputs.retrain == 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install numpy pandas scikit-learn xgboost scipy
+          pip install joblib mlflow optuna
+
+      - name: Download dataset
+        run: |
+          mkdir -p data/raw
+          pip install kaggle
+          kaggle datasets download -d mlg-ulb/creditcardfraud -p data/raw --unzip
+
+      - name: Retrain model
+        run: PYTHONPATH=. python src/save_model.py
+
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: models/
